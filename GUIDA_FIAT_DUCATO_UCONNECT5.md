@@ -46,7 +46,12 @@ Nella cartella `android-auto-app/` è pronto il progetto nativo Android (Kotlin 
 * **Funziona a schermo spento e con Google Maps / Waze aperti** grazie al servizio in background (`DriveMonitorService`).
 * **Abbassa automaticamente Radio FM/DAB e musica del Ducato** perché usa il canale audio nativo di navigazione (`USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` + `MAY_DUCK`).
 
-### Come compilare l'APK gratis (Windows / Mac / Linux)
+### Download immediato dell'APK già compilato nel cloud (Consigliato — 0 €, senza Android Studio!)
+L'APK viene compilato automaticamente da **GitHub Actions** (gratuito) ed è già disponibile su GitHub Releases:
+* **Download diretto APK:** https://github.com/stefanobalboni70-1180/viabilitaferrarese/releases/download/android-auto-v3.9.37/Viabilita118-AndroidAuto-v3.9.37.apk
+* **Pagina Release GitHub:** https://github.com/stefanobalboni70-1180/viabilitaferrarese/releases/tag/android-auto-v3.9.37
+
+### In alternativa: come compilare l'APK in locale gratis (Windows / Mac / Linux)
 1. Scarica e installa **Android Studio** (gratuito: https://developer.android.com/studio).
 2. Apri Android Studio → **Open** → seleziona la cartella `android-auto-app` dentro questo progetto.
 3. Attendi il completamento di **Gradle Sync** (scarica automaticamente Android for Cars, Firebase e Play Services Location).
