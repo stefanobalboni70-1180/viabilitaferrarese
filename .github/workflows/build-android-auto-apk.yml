@@ -1,0 +1,60 @@
+name: Build Android Auto APK (Viabilita 118)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android-auto-app/**'
+      - '.github/workflows/build-android-auto-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Android Auto Debug APK
+        working-directory: android-auto-app
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p dist-apk
+          cp android-auto-app/app/build/outputs/apk/debug/app-debug.apk dist-apk/Viabilita118-AndroidAuto-v3.9.37.apk
+
+      - name: Upload APK as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Viabilita118-AndroidAuto-APK-v3.9.37
+          path: dist-apk/Viabilita118-AndroidAuto-v3.9.37.apk
+          retention-days: 90
+
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="android-auto-v3.9.37"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-apk/Viabilita118-AndroidAuto-v3.9.37.apk --clobber
+          else
+            gh release create "$TAG" dist-apk/Viabilita118-AndroidAuto-v3.9.37.apk \
+              --title "Viabilita 118 Android Auto v3.9.37 (Fiat Ducato Uconnect 5)" \
+              --notes "APK nativo gratuito per Android Auto e Co-Pilota Vocale su Fiat Ducato Uconnect 5. Scarica il file APK qui sotto sullo smartphone Android."
+          fi

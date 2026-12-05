@@ -1,5 +1,5 @@
 // Viabilità Ferrara 118 - Client App Logic
-const APP_VERSION = '3.9.36';
+const APP_VERSION = '3.9.37';
 
 // Icona SVG per "Divieto di transito con mano sbarrata" (Strada chiusa)
 const ICON_STRADA_CHIUSA = '<svg class="sign-hand-barred" viewBox="0 0 32 32" width="22" height="22" style="vertical-align:middle; display:inline-block;" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="13.5" fill="#ffffff" stroke="#ef4444" stroke-width="2.8"/><g fill="#1e293b"><path d="M10 16c-.6 0-1-.4-1-1 0-.4.2-.8.5-1l1.5-1.2c.4-.3.9-.2 1.2.2.3.4.2.9-.2 1.2l-1 0.8v1z"/><rect x="12" y="10" width="1.8" height="6.5" rx="0.9"/><rect x="14.2" y="8.5" width="1.8" height="8" rx="0.9"/><rect x="16.4" y="9.2" width="1.8" height="7.3" rx="0.9"/><rect x="18.6" y="11" width="1.8" height="5.5" rx="0.9"/><path d="M11 15h9.5c.5 0 1 .4 1 1v1.5c0 2.8-2 5-5.2 5s-5.3-2.2-5.3-5V16c0-.6.5-1 1-1z"/></g><line x1="6.5" y1="6.5" x2="25.5" y2="25.5" stroke="#ef4444" stroke-width="2.8" stroke-linecap="round"/></svg>';
@@ -5686,6 +5686,7 @@ function triggerEmergencyNewsAlert() {
         if (typeof isDriveModeActive !== 'undefined' && isDriveModeActive && typeof speakDriveMessage === 'function') {
             setTimeout(() => {
                 if (isDriveModeActive) {
+                    if (typeof updateDriveMediaSession === 'function') updateDriveMediaSession('🚨 URGENTE 118', newsText, true);
                     speakDriveMessage(`Comunicazione urgente 118: ${newsText}`, true, false);
                 }
             }, 2100);
@@ -9335,20 +9336,34 @@ setInterval(() => {
 }, 30000);
 
 // =========================================================================
-// MODALITÀ GUIDA / CO-PILOTA AUTO 118 (CarPlay / Android Auto / Bluetooth)
+// MODALITÀ GUIDA / CO-PILOTA AUTO 118 (Uconnect 5 / CarPlay / Android Auto / Bluetooth / AI Box)
 // =========================================================================
 let isDriveModeActive = false;
 let driveWatchId = null;
 let driveFollowVehicle = true;
+let driveCockpitMode = false;
 let driveHasInitialZoom = false;
 let driveManualPanPauseUntil = 0;
 let driveAlertRadius = 500;
+let driveAudioProfile = 'uconnect5';
 let driveWakeLock = null;
 let driveAnnouncedHazards = new Map();
 let lastDriveSpokenMessage = '';
 let lastNearestDriveHazard = null;
 let lastDriveGpsCoords = null;
 let driveAudioCtx = null;
+let driveSpeakTimer = null;
+const driveWavBlobCache = new Map();
+
+const DRIVE_AUDIO_PROFILES = {
+    uconnect5: { label: 'Uconnect 5', leadSilenceMs: 520, speakDelayMs: 850 },
+    bluetooth: { label: 'BT Std', leadSilenceMs: 240, speakDelayMs: 460 },
+    fast: { label: 'Rapido', leadSilenceMs: 40, speakDelayMs: 185 }
+};
+
+function getCurrentDriveAudioProfile() {
+    return DRIVE_AUDIO_PROFILES[driveAudioProfile] || DRIVE_AUDIO_PROFILES.uconnect5;
+}
 
 function getDriveAudioContext() {
     try {
@@ -9366,16 +9381,90 @@ function getDriveAudioContext() {
     }
 }
 
-// Breve segnale acustico di pre-attivazione (~160ms) per risvegliare l'amplificatore Bluetooth / CarPlay / Android Auto
-// evitando il taglio della prima sillaba del messaggio vocale TTS
-function playDrivePreChime(isCritical = false) {
+// Genera in memoria un file WAV PCM 16-bit con pre-aggancio per risvegliare il canale wireless
+// di Fiat Ducato Uconnect 5 (CarPlay / Android Auto / Bluetooth) prima del messaggio TTS
+function getDriveChimeWavUrl(isCritical = false, profileKey = 'uconnect5') {
+    const cacheKey = `${profileKey}_${isCritical ? 'crit' : 'norm'}`;
+    if (driveWavBlobCache.has(cacheKey)) {
+        return driveWavBlobCache.get(cacheKey);
+    }
+
+    try {
+        const prof = DRIVE_AUDIO_PROFILES[profileKey] || DRIVE_AUDIO_PROFILES.uconnect5;
+        const sampleRate = 22050;
+        const leadSec = (prof.leadSilenceMs || 400) / 1000;
+        const chimeSec = 0.24;
+        const tailSec = 0.14;
+        const totalSamples = Math.floor(sampleRate * (leadSec + chimeSec + tailSec));
+
+        const buffer = new ArrayBuffer(44 + totalSamples * 2);
+        const view = new DataView(buffer);
+
+        const writeStr = (offset, str) => {
+            for (let i = 0; i < str.length; i++) {
+                view.setUint8(offset + i, str.charCodeAt(i));
+            }
+        };
+
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + totalSamples * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // Mono
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, totalSamples * 2, true);
+
+        const f1 = isCritical ? 880 : 659.25;
+        const f2 = isCritical ? 1174.66 : 880;
+        const leadSamples = Math.floor(sampleRate * leadSec);
+        const tone1End = leadSamples + Math.floor(sampleRate * 0.095);
+        const gapEnd = tone1End + Math.floor(sampleRate * 0.025);
+        const tone2End = gapEnd + Math.floor(sampleRate * 0.12);
+
+        for (let i = 0; i < totalSamples; i++) {
+            let sample = 0;
+            if (i < leadSamples) {
+                // Micro-portante impercettibile (~ -66 dB) per forzare l'apertura del codec A2DP/Uconnect 5
+                sample = Math.sin((2 * Math.PI * 180 * i) / sampleRate) * 0.0005;
+            } else if (i < tone1End) {
+                const localT = (i - leadSamples) / sampleRate;
+                const dur = (tone1End - leadSamples) / sampleRate;
+                const env = Math.min(1, localT / 0.012) * Math.min(1, (dur - localT) / 0.018);
+                sample = Math.sin(2 * Math.PI * f1 * localT) * 0.34 * Math.max(0, env);
+            } else if (i >= gapEnd && i < tone2End) {
+                const localT = (i - gapEnd) / sampleRate;
+                const dur = (tone2End - gapEnd) / sampleRate;
+                const env = Math.min(1, localT / 0.012) * Math.min(1, (dur - localT) / 0.024);
+                sample = Math.sin(2 * Math.PI * f2 * localT) * 0.36 * Math.max(0, env);
+            }
+            const clamped = Math.max(-1, Math.min(1, sample));
+            view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+        }
+
+        const blob = new Blob([buffer], { type: 'audio/wav' });
+        const url = URL.createObjectURL(blob);
+        driveWavBlobCache.set(cacheKey, url);
+        return url;
+    } catch (e) {
+        return null;
+    }
+}
+
+// Fallback WebAudio se <audio> HTML5 non riesce a partire
+function playDrivePreChimeWebAudio(isCritical = false) {
     try {
         const ctx = getDriveAudioContext();
         if (!ctx) return;
         const now = ctx.currentTime;
         const notes = isCritical
-            ? [{ f: 880, t: 0, d: 0.08 }, { f: 1174.66, t: 0.09, d: 0.11 }]
-            : [{ f: 659.25, t: 0, d: 0.08 }, { f: 880, t: 0.09, d: 0.10 }];
+            ? [{ f: 880, t: 0, d: 0.09 }, { f: 1174.66, t: 0.11, d: 0.12 }]
+            : [{ f: 659.25, t: 0, d: 0.09 }, { f: 880, t: 0.11, d: 0.11 }];
 
         notes.forEach(n => {
             const osc = ctx.createOscillator();
@@ -9383,7 +9472,7 @@ function playDrivePreChime(isCritical = false) {
             osc.type = 'sine';
             osc.frequency.setValueAtTime(n.f, now + n.t);
             gain.gain.setValueAtTime(0.001, now + n.t);
-            gain.gain.exponentialRampToValueAtTime(0.22, now + n.t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.24, now + n.t + 0.015);
             gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
             osc.connect(gain);
             gain.connect(ctx.destination);
@@ -9393,6 +9482,138 @@ function playDrivePreChime(isCritical = false) {
     } catch (e) {
         // Ignora errori WebAudio su dispositivi con restrizioni
     }
+}
+
+// Riproduce il pre-chime tramite HTML5 <audio> per agganciare Audio Focus + MediaSession su Uconnect 5
+function playDrivePreChime(isCritical = false, immediateGesture = false) {
+    const audioEl = document.getElementById('drive-uconnect-audio');
+    const wavUrl = getDriveChimeWavUrl(isCritical, immediateGesture ? 'fast' : driveAudioProfile);
+
+    if (audioEl && wavUrl) {
+        try {
+            audioEl.pause();
+            if (audioEl.src !== wavUrl) {
+                audioEl.src = wavUrl;
+            }
+            audioEl.currentTime = 0;
+            audioEl.volume = 1.0;
+            const playPromise = audioEl.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch(() => {
+                    playDrivePreChimeWebAudio(isCritical);
+                });
+            }
+            return;
+        } catch (e) {
+            // Fallback WebAudio
+        }
+    }
+    playDrivePreChimeWebAudio(isCritical);
+}
+
+// Integrazione MediaSession API: mostra l'avviso sullo schermo Uconnect 5 e sul quadro strumenti Ducato
+// e abilita i tasti al volante (Play / Avanti) per ripetere l'ultimo avviso vocale
+function initDriveMediaSession() {
+    if (!('mediaSession' in navigator) || !navigator.mediaSession) return;
+    try {
+        const repeatHandler = () => {
+            if (!isDriveModeActive) return;
+            repeatCurrentDriveStatus(true);
+        };
+        const stopSpeechHandler = () => {
+            if ('speechSynthesis' in window) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
+            setDriveSpeakingIndicator(false);
+        };
+
+        navigator.mediaSession.setActionHandler('play', repeatHandler);
+        navigator.mediaSession.setActionHandler('nexttrack', repeatHandler);
+        navigator.mediaSession.setActionHandler('previoustrack', repeatHandler);
+        navigator.mediaSession.setActionHandler('pause', stopSpeechHandler);
+        navigator.mediaSession.setActionHandler('stop', stopSpeechHandler);
+    } catch (e) {
+        // Alcuni browser supportano solo un sottoinsieme degli handler MediaSession
+    }
+}
+
+function updateDriveMediaSession(title, subtitle, isActiveAlert = false) {
+    if (!('mediaSession' in navigator) || !navigator.mediaSession) return;
+    try {
+        const iconUrl = new URL('icon-512.jpg', window.location.href).href;
+        navigator.mediaSession.metadata = new MediaMetadata({
+            title: title || 'Viabilità 118 Ferrara',
+            artist: subtitle || 'Modalità Guida 118 attiva',
+            album: isActiveAlert ? 'ALLERTA VIABILITÀ 118' : "DA CHI A L'App • Uconnect 5",
+            artwork: [
+                { src: iconUrl, sizes: '192x192', type: 'image/jpeg' },
+                { src: iconUrl, sizes: '512x512', type: 'image/jpeg' }
+            ]
+        });
+        navigator.mediaSession.playbackState = isActiveAlert ? 'playing' : 'paused';
+    } catch (e) {
+        // Ignora errori MediaMetadata su browser non compatibili
+    }
+}
+
+function clearDriveMediaSession() {
+    if (!('mediaSession' in navigator) || !navigator.mediaSession) return;
+    try {
+        navigator.mediaSession.playbackState = 'none';
+        navigator.mediaSession.metadata = null;
+    } catch (e) {}
+}
+
+function setDriveSpeakingIndicator(isSpeaking) {
+    const pill = document.getElementById('drive-uconnect-status');
+    if (!pill) return;
+    pill.classList.toggle('speaking', !!isSpeaking);
+    const prof = getCurrentDriveAudioProfile();
+    pill.textContent = isSpeaking ? '🔊 In onda' : prof.label;
+}
+
+// Notifica di sistema di paracadute quando l'app è in background (es. Google Maps / Waze aperti su Android Auto / CarPlay)
+function notifyDriveHazardInBackground(hazard, spokenText) {
+    if (!hazard || document.visibilityState === 'visible') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+    const title = `${hazard.icon || '⚠️'} ${hazard.typeLabel.toUpperCase()} (${formatDriveDistanceLabel(hazard.dist)})`;
+    const body = (hazard.street ? `${hazard.street} — ` : '') + (hazard.note || spokenText);
+    const opts = {
+        body,
+        icon: 'icon-512.jpg',
+        badge: 'icon-512.jpg',
+        tag: 'drive-hazard-118',
+        renotify: true,
+        requireInteraction: !!hazard.critical,
+        silent: false,
+        vibrate: hazard.critical ? [250, 80, 250, 80, 350] : [200, 100, 200],
+        data: { url: './index.html' }
+    };
+
+    try {
+        if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+            navigator.serviceWorker.ready.then(reg => {
+                if (reg && typeof reg.showNotification === 'function') {
+                    reg.showNotification(title, opts).catch(() => {});
+                }
+            }).catch(() => {});
+        } else {
+            new Notification(title, opts);
+        }
+    } catch (e) {
+        // Ignora errori di notifica locale
+    }
+}
+
+function buildAutoNavUrl(lat, lng) {
+    const isAppleDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    if (isAppleDevice) {
+        // Su iPhone apre Apple Mappe direttamente su Apple CarPlay
+        return `https://maps.apple.com/?daddr=${lat},${lng}&dirflg=d`;
+    }
+    // Su Android / AI Box apre Google Maps su Android Auto
+    return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 }
 
 function pickItalianVoice() {
@@ -9407,31 +9628,94 @@ function pickItalianVoice() {
 function speakDriveMessage(text, isCritical = false, immediateGesture = false) {
     if (!text) return;
     lastDriveSpokenMessage = text;
-    if (!('speechSynthesis' in window)) return;
+
+    if (driveSpeakTimer) {
+        clearTimeout(driveSpeakTimer);
+        driveSpeakTimer = null;
+    }
+
+    if (!('speechSynthesis' in window)) {
+        playDrivePreChime(isCritical, immediateGesture);
+        return;
+    }
 
     const doSpeak = () => {
         try {
             window.speechSynthesis.cancel();
+            if (typeof window.speechSynthesis.resume === 'function') {
+                window.speechSynthesis.resume();
+            }
             const utter = new SpeechSynthesisUtterance(text);
             utter.lang = 'it-IT';
             const voice = pickItalianVoice();
             if (voice) utter.voice = voice;
-            utter.rate = 1.02;
+            utter.rate = 1.0;
             utter.pitch = 1.0;
             utter.volume = 1.0;
+            utter.onstart = () => setDriveSpeakingIndicator(true);
+            utter.onend = () => setDriveSpeakingIndicator(false);
+            utter.onerror = () => setDriveSpeakingIndicator(false);
             window.speechSynthesis.speak(utter);
         } catch (e) {
+            setDriveSpeakingIndicator(false);
             console.warn('TTS Modalità Guida non disponibile:', e);
         }
     };
 
     // Su iOS Safari lo sblocco iniziale deve avvenire in modo sincrono dentro il click dell'utente
     if (immediateGesture) {
-        playDrivePreChime(isCritical);
+        playDrivePreChime(isCritical, true);
         doSpeak();
     } else {
-        playDrivePreChime(isCritical);
-        setTimeout(doSpeak, 185);
+        const prof = getCurrentDriveAudioProfile();
+        playDrivePreChime(isCritical, false);
+        driveSpeakTimer = setTimeout(() => {
+            driveSpeakTimer = null;
+            doSpeak();
+        }, prof.speakDelayMs);
+    }
+}
+
+function repeatCurrentDriveStatus(immediateGesture = true) {
+    if (!isDriveModeActive) return;
+    if (lastNearestDriveHazard && lastNearestDriveHazard.dist <= driveAlertRadius) {
+        const msg = buildSpokenHazardText(lastNearestDriveHazard, false);
+        speakDriveMessage(msg, lastNearestDriveHazard.critical, immediateGesture);
+    } else if (lastNearestDriveHazard && lastNearestDriveHazard.dist < 8000) {
+        const whereStr = lastNearestDriveHazard.street ? ` in ${lastNearestDriveHazard.street}` : '';
+        speakDriveMessage(
+            `Nessuna criticità entro ${formatDriveDistanceSpoken(driveAlertRadius)}. Segnalazione più vicina: ${lastNearestDriveHazard.typeLabel}${whereStr}, a ${formatDriveDistanceSpoken(lastNearestDriveHazard.dist)}.`,
+            false,
+            immediateGesture
+        );
+    } else {
+        speakDriveMessage(
+            `Viabilità libera entro ${formatDriveDistanceSpoken(driveAlertRadius)}. Audio collegato su ${getCurrentDriveAudioProfile().label}.`,
+            false,
+            immediateGesture
+        );
+    }
+}
+
+function setDriveCockpitMode(enabled, persist = true) {
+    driveCockpitMode = !!enabled;
+    document.body.classList.toggle('drive-cockpit-mode', driveCockpitMode && isDriveModeActive);
+    const cockpitBtn = document.getElementById('drive-cockpit-btn');
+    if (cockpitBtn) {
+        cockpitBtn.classList.toggle('active', driveCockpitMode);
+    }
+    if (persist) {
+        try {
+            localStorage.setItem('ferrara_drive_cockpit_mode', driveCockpitMode ? '1' : '0');
+        } catch (e) {}
+    }
+    if (driveCockpitMode && isDriveModeActive && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+    } else if (!driveCockpitMode && document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+    }
+    if (map && typeof map.invalidateSize === 'function') {
+        setTimeout(() => map.invalidateSize(), 200);
     }
 }
 
@@ -9706,9 +9990,14 @@ function updateDriveHudUI(nearestWithinRadius, nearestOverall) {
             : 'Criticità attiva sul percorso — valuta percorso alternativo';
 
         if (navBtn) {
-            navBtn.href = `https://www.google.com/maps/dir/?api=1&destination=${nearestWithinRadius.lat},${nearestWithinRadius.lng}`;
+            navBtn.href = buildAutoNavUrl(nearestWithinRadius.lat, nearestWithinRadius.lng);
             navBtn.classList.remove('hidden');
         }
+        updateDriveMediaSession(
+            `${nearestWithinRadius.icon || '⚠️'} ${nearestWithinRadius.typeLabel.toUpperCase()} (${distStr})`,
+            nearestWithinRadius.street || nearestWithinRadius.note || 'Viabilità 118 Ferrara',
+            true
+        );
     } else {
         alertBox.classList.add('clear');
         iconEl.textContent = '🟢';
@@ -9716,8 +10005,18 @@ function updateDriveHudUI(nearestWithinRadius, nearestOverall) {
         if (nearestOverall && nearestOverall.dist < 8000) {
             const whereStr = nearestOverall.street ? ` (${nearestOverall.street})` : '';
             subEl.textContent = `Più vicina: ${nearestOverall.typeLabel}${whereStr} a ${formatDriveDistanceLabel(nearestOverall.dist)}`;
+            updateDriveMediaSession(
+                `🟢 Libero (${formatDriveDistanceLabel(driveAlertRadius)})`,
+                `Più vicina: ${nearestOverall.typeLabel}${whereStr} (${formatDriveDistanceLabel(nearestOverall.dist)})`,
+                false
+            );
         } else {
-            subEl.textContent = 'Viabilità libera nel raggio impostato • Audio attivo su auto';
+            subEl.textContent = `Viabilità libera • ${getCurrentDriveAudioProfile().label} pronto (tasti al volante: Play/Avanti)`;
+            updateDriveMediaSession(
+                `🟢 Viabilità 118 libera`,
+                `Raggio ${formatDriveDistanceLabel(driveAlertRadius)} • Premi Play per test voce`,
+                false
+            );
         }
         if (navBtn) {
             navBtn.classList.add('hidden');
@@ -9799,7 +10098,7 @@ function evaluateDriveProximity(lat, lng, speedMps = null, accuracy = null) {
 
     updateDriveHudUI(nearestWithin, nearestOverall);
 
-    // Gestione annuncio vocale automatico sulle casse dell'auto
+    // Gestione annuncio vocale automatico sulle casse dell'auto (+ notifica se in background)
     if (nearestWithin) {
         const prev = driveAnnouncedHazards.get(nearestWithin.key);
         const nowTs = Date.now();
@@ -9811,6 +10110,7 @@ function evaluateDriveProximity(lat, lng, speedMps = null, accuracy = null) {
             });
             const msg = buildSpokenHazardText(nearestWithin, false);
             speakDriveMessage(msg, nearestWithin.critical, false);
+            notifyDriveHazardInBackground(nearestWithin, msg);
         } else if (
             nearestWithin.critical &&
             !prev.closeWarned &&
@@ -9822,6 +10122,7 @@ function evaluateDriveProximity(lat, lng, speedMps = null, accuracy = null) {
             prev.announcedAt = nowTs;
             const msg = buildSpokenHazardText(nearestWithin, true);
             speakDriveMessage(msg, true, false);
+            notifyDriveHazardInBackground(nearestWithin, msg);
         }
     }
 }
@@ -9844,19 +10145,28 @@ function startDriveMode() {
     const subEl = document.getElementById('drive-hud-alert-sub');
 
     document.body.classList.add('drive-mode-active');
+    if (driveCockpitMode) {
+        document.body.classList.add('drive-cockpit-mode');
+    }
     if (driveBtn) {
         driveBtn.classList.add('active');
         driveBtn.title = 'Disattiva Modalità Guida Auto 118';
     }
     if (hudBar) hudBar.classList.remove('hidden');
     if (followBtn) followBtn.classList.toggle('active', driveFollowVehicle);
+    const cockpitBtn = document.getElementById('drive-cockpit-btn');
+    if (cockpitBtn) cockpitBtn.classList.toggle('active', driveCockpitMode);
     if (titleEl) titleEl.textContent = 'Aggancio segnale GPS del mezzo...';
-    if (subEl) subEl.textContent = 'Audio avvisi attivo su CarPlay, Android Auto o Bluetooth';
+    if (subEl) subEl.textContent = `Profilo ${getCurrentDriveAudioProfile().label} attivo • Comandi al volante Play/Avanti per ripetere`;
 
-    // Sblocco sincrono immediato di AudioContext + SpeechSynthesis (fondamentale per iOS / CarPlay)
+    setDriveSpeakingIndicator(false);
+    initDriveMediaSession();
+    updateDriveMediaSession('🚗 Guida 118 attiva', `Preavviso ${formatDriveDistanceLabel(driveAlertRadius)} • ${getCurrentDriveAudioProfile().label}`, false);
+
+    // Sblocco sincrono immediato di AudioContext + HTML5 <audio> + SpeechSynthesis (fondamentale per iOS / CarPlay / Uconnect 5)
     getDriveAudioContext();
     speakDriveMessage(
-        `Modalità guida 118 attivata. Preavviso impostato a ${formatDriveDistanceSpoken(driveAlertRadius)}.`,
+        `Modalità guida 118 attivata su ${getCurrentDriveAudioProfile().label}. Preavviso impostato a ${formatDriveDistanceSpoken(driveAlertRadius)}.`,
         false,
         true
     );
@@ -9895,6 +10205,10 @@ function startDriveMode() {
 
 function stopDriveMode(silent = false) {
     isDriveModeActive = false;
+    if (driveSpeakTimer) {
+        clearTimeout(driveSpeakTimer);
+        driveSpeakTimer = null;
+    }
     if (driveWatchId !== null && navigator.geolocation) {
         navigator.geolocation.clearWatch(driveWatchId);
         driveWatchId = null;
@@ -9904,10 +10218,19 @@ function stopDriveMode(silent = false) {
             window.speechSynthesis.cancel();
         } catch (e) {}
     }
+    const audioEl = document.getElementById('drive-uconnect-audio');
+    if (audioEl) {
+        try { audioEl.pause(); } catch (e) {}
+    }
+    clearDriveMediaSession();
+    setDriveSpeakingIndicator(false);
     releaseDriveWakeLock();
     driveAnnouncedHazards.clear();
 
-    document.body.classList.remove('drive-mode-active');
+    document.body.classList.remove('drive-mode-active', 'drive-cockpit-mode');
+    if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+    }
     const driveBtn = document.getElementById('drive-mode-btn');
     const hudBar = document.getElementById('drive-hud-bar');
     if (driveBtn) {
@@ -9929,18 +10252,32 @@ function stopDriveMode(silent = false) {
 function initDriveModeModule() {
     const driveBtn = document.getElementById('drive-mode-btn');
     const radiusSelect = document.getElementById('drive-radius-select');
+    const audioProfileSelect = document.getElementById('drive-audio-profile-select');
     const voiceRepeatBtn = document.getElementById('drive-voice-repeat-btn');
+    const cockpitBtn = document.getElementById('drive-cockpit-btn');
     const followBtn = document.getElementById('drive-follow-btn');
     const exitBtn = document.getElementById('drive-exit-btn');
 
-    // Ripristina raggio di preavviso salvato
+    // Ripristina raggio di preavviso, profilo audio Uconnect 5 e modalità display salvati
     try {
         const savedRadius = parseInt(localStorage.getItem('ferrara_drive_alert_radius'), 10);
         if ([300, 500, 800, 1200].includes(savedRadius)) {
             driveAlertRadius = savedRadius;
             if (radiusSelect) radiusSelect.value = String(savedRadius);
         }
+        const savedProfile = localStorage.getItem('ferrara_drive_audio_profile');
+        if (savedProfile && DRIVE_AUDIO_PROFILES[savedProfile]) {
+            driveAudioProfile = savedProfile;
+            if (audioProfileSelect) audioProfileSelect.value = savedProfile;
+        }
+        const params = new URLSearchParams(window.location.search || '');
+        const forceDucatoCockpit = params.get('ducato') === '1' || params.get('cockpit') === '1';
+        const savedCockpit = localStorage.getItem('ferrara_drive_cockpit_mode') === '1';
+        driveCockpitMode = forceDucatoCockpit || savedCockpit;
+        if (cockpitBtn) cockpitBtn.classList.toggle('active', driveCockpitMode);
     } catch (e) {}
+
+    setDriveSpeakingIndicator(false);
 
     if ('speechSynthesis' in window) {
         // Pre-carica l'elenco voci su iOS/Android
@@ -9962,6 +10299,34 @@ function initDriveModeModule() {
 
     if (exitBtn) {
         exitBtn.addEventListener('click', () => stopDriveMode(false));
+    }
+
+    if (audioProfileSelect) {
+        audioProfileSelect.addEventListener('change', () => {
+            const val = audioProfileSelect.value;
+            if (DRIVE_AUDIO_PROFILES[val]) {
+                driveAudioProfile = val;
+                try {
+                    localStorage.setItem('ferrara_drive_audio_profile', val);
+                } catch (e) {}
+                setDriveSpeakingIndicator(false);
+                if (isDriveModeActive) {
+                    speakDriveMessage(`Profilo audio impostato su ${DRIVE_AUDIO_PROFILES[val].label}.`, false, true);
+                }
+                showToast(`🚐 Profilo audio: ${DRIVE_AUDIO_PROFILES[val].label} (${DRIVE_AUDIO_PROFILES[val].speakDelayMs} ms)`, 'info', 2500);
+            }
+        });
+    }
+
+    if (cockpitBtn) {
+        cockpitBtn.addEventListener('click', () => {
+            setDriveCockpitMode(!driveCockpitMode, true);
+            showToast(
+                driveCockpitMode ? '🖥️ Modalità Display Ducato / Cruscotto attiva' : '📱 Vista standard ripristinata',
+                'info',
+                2200
+            );
+        });
     }
 
     if (radiusSelect) {
@@ -9988,24 +10353,7 @@ function initDriveModeModule() {
 
     if (voiceRepeatBtn) {
         voiceRepeatBtn.addEventListener('click', () => {
-            if (!isDriveModeActive) return;
-            if (lastNearestDriveHazard && lastNearestDriveHazard.dist <= driveAlertRadius) {
-                const msg = buildSpokenHazardText(lastNearestDriveHazard, false);
-                speakDriveMessage(msg, lastNearestDriveHazard.critical, true);
-            } else if (lastNearestDriveHazard && lastNearestDriveHazard.dist < 8000) {
-                const whereStr = lastNearestDriveHazard.street ? ` in ${lastNearestDriveHazard.street}` : '';
-                speakDriveMessage(
-                    `Nessuna criticità entro ${formatDriveDistanceSpoken(driveAlertRadius)}. Segnalazione più vicina: ${lastNearestDriveHazard.typeLabel}${whereStr}, a ${formatDriveDistanceSpoken(lastNearestDriveHazard.dist)}.`,
-                    false,
-                    true
-                );
-            } else {
-                speakDriveMessage(
-                    `Viabilità libera entro ${formatDriveDistanceSpoken(driveAlertRadius)}. Audio collegato correttamente.`,
-                    false,
-                    true
-                );
-            }
+            repeatCurrentDriveStatus(true);
         });
     }
 

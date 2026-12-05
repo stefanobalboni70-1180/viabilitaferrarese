@@ -1,12 +1,12 @@
 {
-    "name": "DA CHI A L'App v3.9.36",
+    "name": "DA CHI A L'App v3.9.37",
     "short_name": "DA CHI A L'App",
-    "description": "Gestione viabilità e segnalazioni stradali per il 118 di Ferrara (v3.9.36)",
+    "description": "Gestione viabilità e segnalazioni stradali per il 118 di Ferrara (v3.9.37)",
     "start_url": "./index.html",
     "display": "standalone",
     "background_color": "#1d4ed8",
     "theme_color": "#0284c7",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "icons": [
         {
             "src": "icon-512.jpg",

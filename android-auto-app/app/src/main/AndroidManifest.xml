@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Permesso richiesto da Android for Cars per PlaceListMapTemplate -->
+    <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
+
+    <application
+        android:name=".Viabilita118App"
+        android:allowBackup="true"
+        android:icon="@drawable/ic_viabilita_118"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_viabilita_118"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Viabilita118">
+
+        <!-- Dichiarazione Android Auto (Uconnect 5 Fiat Ducato) -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="1" />
+
+        <!-- Activity principale su smartphone (Login 118 + controllo Co-Pilota Ducato) -->
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Servizio Android Auto (appare sullo schermo Uconnect 5 del Fiat Ducato) -->
+        <service
+            android:name=".car.Viabilita118CarAppService"
+            android:exported="true"
+            android:label="@string/car_app_name">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.POI" />
+            </intent-filter>
+        </service>
+
+        <!-- Servizio Foreground GPS + Voce su canale Navigazione (funziona anche a schermo spento) -->
+        <service
+            android:name=".service.DriveMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+    </application>
+</manifest>

@@ -88,7 +88,7 @@ self.addEventListener('notificationclick', (event) => {
     event.waitUntil(
         clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
             for (let client of windowClients) {
-                if (client.url.includes('index.html') && 'focus' in client) {
+                if ((client.url.includes('index.html') || client.url.endsWith('/')) && 'focus' in client) {
                     return client.focus();
                 }
             }

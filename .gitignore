@@ -7,3 +7,12 @@ node_modules/
 backup_*/
 backup_*.zip
 local_server.ps1
+
+# Android Auto native project build artifacts
+android-auto-app/.gradle/
+android-auto-app/.idea/
+android-auto-app/build/
+android-auto-app/app/build/
+android-auto-app/local.properties
+android-auto-app/*.iml
+android-auto-app/app/google-services.json

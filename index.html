@@ -6,14 +6,14 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>DA CHI A L'App v3.9.36 - Viabilità 118</title>
+    <title>DA CHI A L'App v3.9.37 - Viabilità 118</title>
     
     <!-- PWA Manifest & Icons -->
-    <link rel="manifest" href="manifest.json?v=3.9.36">
+    <link rel="manifest" href="manifest.json?v=3.9.37">
     <meta name="theme-color" content="#0284c7">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="DA CHI A L'App v3.9.36">
+    <meta name="apple-mobile-web-app-title" content="DA CHI A L'App v3.9.37">
     
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="icon-192.png">
@@ -30,7 +30,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     
     <!-- Custom CSS -->
-    <link rel="stylesheet" href="style.css?v=3.9.36">
+    <link rel="stylesheet" href="style.css?v=3.9.37">
 </head>
 <body>
     <!-- Schermata di Apertura / Benvenuto Mobile (~1,5s) — Blu 118 & Giallo -->
@@ -48,7 +48,7 @@
             <div class="opening-loader-track">
                 <div class="opening-loader-bar"></div>
             </div>
-            <span class="opening-version-label" id="splash-version-label">v. 3.9.36</span>
+            <span class="opening-version-label" id="splash-version-label">v. 3.9.37</span>
         </div>
     </div>
     <script>
@@ -68,7 +68,7 @@
                 <div class="header-top-row">
                     <div class="header-row-title">
                         <div class="header-title-group">
-                            <h1>DA CHI A <span class="city-name">L'App</span> <span class="version-tag" id="app-version">v. 3.9.36</span></h1>
+                            <h1>DA CHI A <span class="city-name">L'App</span> <span class="version-tag" id="app-version">v. 3.9.37</span></h1>
                         </div>
                     </div>
                 </div>
@@ -180,13 +180,15 @@
         </div>
     </div>
 
-    <!-- Cruscotto Modalità Guida / Co-pilota Auto 118 (Audio CarPlay / Android Auto / Bluetooth) -->
+    <!-- Cruscotto Modalità Guida / Co-pilota Auto 118 (Uconnect 5 / CarPlay / Android Auto / Bluetooth / AI Box) -->
     <div id="drive-hud-bar" class="drive-hud-bar hidden" role="region" aria-label="Modalità Guida Auto 118">
+        <audio id="drive-uconnect-audio" preload="auto" playsinline></audio>
         <div class="drive-hud-top">
             <div class="drive-hud-badge-group">
                 <span class="drive-live-dot"></span>
-                <span class="drive-hud-mode-title">🚗 GUIDA AUTO 118</span>
+                <span class="drive-hud-mode-title">🚗 GUIDA 118</span>
                 <span id="drive-speed-pill" class="drive-speed-pill">-- km/h</span>
+                <span id="drive-uconnect-status" class="drive-uconnect-pill" title="Integrazione Uconnect 5 / MediaSession attiva">Uconnect 5</span>
             </div>
             <div class="drive-hud-controls">
                 <select id="drive-radius-select" class="drive-radius-select" title="Distanza di preavviso vocale">
@@ -195,7 +197,13 @@
                     <option value="800">🔔 800 m</option>
                     <option value="1200">🔔 1,2 km</option>
                 </select>
-                <button type="button" id="drive-voice-repeat-btn" class="drive-ctrl-btn" title="Ripeti avviso vocale sulle casse dell'auto">🔊 Voce</button>
+                <select id="drive-audio-profile-select" class="drive-radius-select drive-audio-select" title="Profilo ritardo audio auto (anti-taglio Uconnect 5 / Bluetooth)">
+                    <option value="uconnect5" selected>🚐 Uconnect 5</option>
+                    <option value="bluetooth">🎧 BT Std</option>
+                    <option value="fast">📱 Rapido</option>
+                </select>
+                <button type="button" id="drive-voice-repeat-btn" class="drive-ctrl-btn" title="Ripeti o testa l'audio sulle casse del Fiat Ducato (anche da comandi al volante)">🔊 Voce</button>
+                <button type="button" id="drive-cockpit-btn" class="drive-ctrl-btn" title="Modalità Cruscotto a tutto schermo (ideale per Display Ducato / AI Box / Tablet orizzontale)">🖥️ Display</button>
                 <button type="button" id="drive-follow-btn" class="drive-ctrl-btn active" title="Mantieni mappa centrata sul veicolo">🎯 Segui</button>
                 <button type="button" id="drive-exit-btn" class="drive-ctrl-btn exit" title="Disattiva Modalità Guida">✕</button>
             </div>
@@ -204,7 +212,7 @@
             <span id="drive-hud-alert-icon" class="drive-hud-alert-icon">🟢</span>
             <div class="drive-hud-alert-texts">
                 <strong id="drive-hud-alert-title">Ricerca segnale GPS in corso...</strong>
-                <span id="drive-hud-alert-sub">L'audio degli avvisi esce su CarPlay, Android Auto o Bluetooth del mezzo</span>
+                <span id="drive-hud-alert-sub">Audio Uconnect 5 / CarPlay / Android Auto pronto • Tasti al volante Play/Avanti per ripetere</span>
             </div>
             <a id="drive-hud-nav-btn" href="#" target="_blank" rel="noopener noreferrer" class="drive-hud-nav-btn hidden" title="Invia navigazione al display dell'auto">🧭 Auto</a>
         </div>
@@ -1174,7 +1182,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js"></script>
 
     <!-- App Script -->
-    <script src="script.js?v=3.9.36"></script>
+    <script src="script.js?v=3.9.37"></script>
 </body>
 </html>
 
