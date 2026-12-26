@@ -5640,13 +5640,14 @@ body.night-cabin-mode {
     color: #f8fafc;
 }
 
-/* Mappa scura leggermente potenziata per leggibilità nomi vie di notte */
+/* Mappa OpenStreetMap in Modalità Notte Cabina: sfondo scuro anti-abbagliamento con strade, incroci e nomi vie ben nitidi */
 body.night-cabin-mode #map {
-    background: #090d16;
+    background: #141923;
 }
 
 body.night-cabin-mode .leaflet-tile-pane {
-    filter: brightness(1.12) contrast(1.06);
+    filter: invert(90%) hue-rotate(180deg) brightness(98%) contrast(116%) saturate(92%);
+    transition: filter 0.25s ease;
 }
 
 /* Header Glassmorphism Cockpit Scuro */

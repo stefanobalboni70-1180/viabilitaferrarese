@@ -2433,20 +2433,12 @@ function initMap() {
         position: 'bottomright'
     }).addTo(map);
 
-    // Layer mappa Giorno (OpenStreetMap) e Notte Cabina (CARTO Dark Matter anti-abbagliamento)
+    // Layer mappa OpenStreetMap (usato sia in Giorno che in Notte Cabina con filtro CSS dark ad alta leggibilità strade)
     window.dayTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 19
-    });
-    window.nightCabinTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        subdomains: 'abcd',
-        maxZoom: 19
-    });
-
-    const isSavedNight = document.body.classList.contains('night-cabin-mode');
-    window.activeMapTileLayer = isSavedNight ? window.nightCabinTileLayer : window.dayTileLayer;
-    window.activeMapTileLayer.addTo(map);
+    }).addTo(map);
+    window.activeMapTileLayer = window.dayTileLayer;
 
     // Evento doppio click sulla mappa (solo admin)
     map.on('dblclick', function (e) {
@@ -10428,16 +10420,9 @@ function applyCabinThemeMode(mode, options = {}) {
         metaTheme.setAttribute('content', isNight ? '#0b1120' : '#0891b2');
     }
 
-    // Switch reale dei tile Leaflet (OSM Giorno <-> CARTO Dark Matter Notte Cabina)
-    if (typeof map !== 'undefined' && map && window.dayTileLayer && window.nightCabinTileLayer) {
-        const targetLayer = isNight ? window.nightCabinTileLayer : window.dayTileLayer;
-        if (window.activeMapTileLayer !== targetLayer) {
-            if (window.activeMapTileLayer && map.hasLayer(window.activeMapTileLayer)) {
-                map.removeLayer(window.activeMapTileLayer);
-            }
-            targetLayer.addTo(map);
-            window.activeMapTileLayer = targetLayer;
-        }
+    // La mappa resta su OpenStreetMap e commuta istantaneamente tramite filtro CSS dark ad alta leggibilità strade
+    if (typeof map !== 'undefined' && map && typeof map.invalidateSize === 'function') {
+        map.invalidateSize(false);
     }
 
     // Aggiorna pulsante header
