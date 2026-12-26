@@ -6941,8 +6941,19 @@ function renderCustomRoutesOnMap() {
 
             // Se è attivo ha opacità piena, se è futuro/nascosto ma visibile all'admin è tratteggiato e semitrasparente
             const isPreviewOnly = !isCurrentlyActive && isAdmin;
-            const opacity = isPreviewOnly ? 0.55 : 0.92;
+            const normalizedColor = (color || '').toLowerCase();
+            const isNeonLime = normalizedColor === '#ccff00';
+            const isNeonCyan = normalizedColor === '#00f5ff';
+            const isNightGlow = isNeonLime || isNeonCyan;
+
+            const opacity = isPreviewOnly ? 0.55 : (isNightGlow ? 0.98 : 0.92);
             const dashArray = isPreviewOnly ? '8, 8' : getDashArray(route.dashStyle);
+
+            const routeClasses = ['custom-event-route-polyline'];
+            if (isPreviewOnly) routeClasses.push('admin-preview');
+            if (isNightGlow) routeClasses.push('neon-night-route');
+            if (isNeonLime) routeClasses.push('neon-lime');
+            if (isNeonCyan) routeClasses.push('neon-cyan');
 
             const polylineOptions = {
                 color: color,
@@ -6951,7 +6962,7 @@ function renderCustomRoutesOnMap() {
                 lineJoin: 'round',
                 lineCap: 'round',
                 dashArray: dashArray,
-                className: isPreviewOnly ? 'custom-event-route-polyline admin-preview' : 'custom-event-route-polyline'
+                className: routeClasses.join(' ')
             };
 
             const statusSuffix = isPreviewOnly ? (route.active === false ? ' [⚪ Nascosto]' : ' [⏳ Programmato]') : '';
@@ -6978,6 +6989,13 @@ function renderCustomRoutesOnMap() {
                 const existingLayer = activeCustomRouteLayers[route.id];
                 existingLayer.setLatLngs(route.points);
                 existingLayer.setStyle(polylineOptions);
+                const el = typeof existingLayer.getElement === 'function' ? existingLayer.getElement() : null;
+                if (el) {
+                    el.classList.toggle('admin-preview', isPreviewOnly);
+                    el.classList.toggle('neon-night-route', isNightGlow);
+                    el.classList.toggle('neon-lime', isNeonLime);
+                    el.classList.toggle('neon-cyan', isNeonCyan);
+                }
                 existingLayer.setTooltipContent(tooltipText);
                 existingLayer.setPopupContent(createRoutePopupContent(route));
             }

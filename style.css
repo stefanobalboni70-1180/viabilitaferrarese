@@ -6026,6 +6026,85 @@ body.night-cabin-mode .identified-point-badge {
 body.night-cabin-mode .identified-point-dot {
     box-shadow: 0 0 0 3px rgba(11, 17, 32, 0.9), 0 0 12px var(--pin-bg, #22d3ee);
 }
+
+/* =========================================================
+   PERCORSI EVENTI — COLORI LUCENTI PER EVENTI NOTTURNI
+   ========================================================= */
+.night-swatch-divider {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    padding: 0 2px;
+    opacity: 0.9;
+    user-select: none;
+}
+
+.color-swatch-btn.night-glow-swatch {
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 0 10px var(--c), inset 0 0 4px rgba(255, 255, 255, 0.55);
+}
+
+.color-swatch-btn.night-glow-swatch:hover {
+    box-shadow: 0 0 16px var(--c), 0 0 6px #ffffff;
+}
+
+.color-swatch-btn.night-glow-swatch.active::after {
+    color: #0b1120;
+    text-shadow: 0 0 4px rgba(255, 255, 255, 0.9);
+}
+
+.night-route-hint {
+    margin: 8px 0 0;
+    font-size: 0.74rem;
+    line-height: 1.35;
+    color: #94a3b8;
+}
+
+.night-route-hint strong {
+    color: #e2e8f0;
+}
+
+@keyframes neonRoutePulseLime {
+    0%, 100% {
+        filter: drop-shadow(0 0 4px #ccff00) drop-shadow(0 0 11px rgba(204, 255, 0, 0.85));
+    }
+    50% {
+        filter: drop-shadow(0 0 7px #e5ff66) drop-shadow(0 0 18px rgba(204, 255, 0, 0.98));
+    }
+}
+
+@keyframes neonRoutePulseCyan {
+    0%, 100% {
+        filter: drop-shadow(0 0 4px #00f5ff) drop-shadow(0 0 11px rgba(0, 245, 255, 0.85));
+    }
+    50% {
+        filter: drop-shadow(0 0 7px #80faff) drop-shadow(0 0 18px rgba(0, 245, 255, 0.98));
+    }
+}
+
+/* Leggibilità ottima anche in Modalità Giorno (leggero contrasto scuro attorno al tracciato fluo) */
+.custom-event-route-polyline.neon-night-route.neon-lime {
+    filter: drop-shadow(0 0 2px rgba(15, 23, 42, 0.85)) drop-shadow(0 0 6px rgba(204, 255, 0, 0.75));
+}
+
+.custom-event-route-polyline.neon-night-route.neon-cyan {
+    filter: drop-shadow(0 0 2px rgba(15, 23, 42, 0.85)) drop-shadow(0 0 6px rgba(0, 245, 255, 0.75));
+}
+
+/* In Modalità Notte Cabina: massimo effetto lucente laser pulsante */
+body.night-cabin-mode .custom-event-route-polyline.neon-night-route.neon-lime {
+    animation: neonRoutePulseLime 2.2s ease-in-out infinite;
+}
+
+body.night-cabin-mode .custom-event-route-polyline.neon-night-route.neon-cyan {
+    animation: neonRoutePulseCyan 2.2s ease-in-out infinite;
+}
+
+/* Boost morbido di leggibilità notturna anche sugli altri percorsi standard */
+body.night-cabin-mode .custom-event-route-polyline:not(.neon-night-route) {
+    filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.25));
+}
 /* Regola Master Assoluta: .hidden ha sempre la massima priorita */
 .hidden,
 [hidden],
