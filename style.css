@@ -5865,6 +5865,167 @@ body.night-cabin-mode .picker-banner {
 body.night-cabin-mode .subtitle {
     color: #94a3b8;
 }
+
+/* =========================================================
+   MODALITA' NOTTE CABINA — ICONE MAPPA & SIMBOLI SVG
+   ========================================================= */
+body.night-cabin-mode .custom-marker {
+    background-color: #0f172a !important;
+    border-width: 2.2px !important;
+    border-style: solid !important;
+    border-color: rgba(34, 211, 238, 0.78) !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.72), 0 0 10px rgba(6, 182, 212, 0.35) !important;
+    transition: transform 0.2s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Strada Chiusa (chiusa / closed) */
+body.night-cabin-mode .custom-marker.chiusa,
+body.night-cabin-mode .custom-marker.closed {
+    background-color: #1c0b12 !important;
+    border-color: #f43f5e !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.78), 0 0 13px rgba(244, 63, 94, 0.58) !important;
+}
+
+/* Lavori in corso (lavori / works) */
+body.night-cabin-mode .custom-marker.lavori,
+body.night-cabin-mode .custom-marker.works {
+    background-color: #241b07 !important;
+    border-color: #facc15 !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.75), 0 0 12px rgba(250, 204, 21, 0.45) !important;
+}
+
+/* Ponte interrotto (ponte / bridge) */
+body.night-cabin-mode .custom-marker.ponte,
+body.night-cabin-mode .custom-marker.bridge {
+    background-color: #1a1130 !important;
+    border-color: #a78bfa !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.75), 0 0 12px rgba(167, 139, 250, 0.48) !important;
+}
+
+/* Incidente (incidente / accident) */
+body.night-cabin-mode .custom-marker.incidente,
+body.night-cabin-mode .custom-marker.accident {
+    background-color: #291408 !important;
+    border-color: #fb923c !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.75), 0 0 13px rgba(251, 146, 60, 0.52) !important;
+}
+
+/* Mercato settimanale */
+body.night-cabin-mode .custom-marker.mercato {
+    background-color: #081c17 !important;
+    border-color: #34d399 !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.75), 0 0 12px rgba(52, 211, 153, 0.46) !important;
+}
+
+/* Senso unico alternato / Semaforo */
+body.night-cabin-mode .custom-marker.semaforo {
+    background-color: #08202a !important;
+    border-color: #22d3ee !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.75), 0 0 12px rgba(34, 211, 238, 0.48) !important;
+}
+
+/* Sagra / Manifestazione */
+body.night-cabin-mode .custom-marker.sagra {
+    background-color: #240d1d !important;
+    border-color: #f472b6 !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.75), 0 0 12px rgba(244, 114, 182, 0.48) !important;
+}
+
+body.night-cabin-mode .custom-marker.sagra img,
+body.night-cabin-mode .sign-sagra-img {
+    filter: brightness(0.92) contrast(1.12) drop-shadow(0 0 2px rgba(0, 0, 0, 0.65));
+}
+
+/* Elisoccorso / Eliporto (HEMS) */
+body.night-cabin-mode .custom-marker.eliporto,
+body.night-cabin-mode .custom-marker.elisoccorso {
+    background-color: #081a2c !important;
+    border-color: #38bdf8 !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.75), 0 0 13px rgba(56, 189, 248, 0.55) !important;
+}
+
+/* Emoji interne nei marker: resa morbida anti-abbagliamento con leggero stacco */
+body.night-cabin-mode .custom-marker.lavori,
+body.night-cabin-mode .custom-marker.works,
+body.night-cabin-mode .custom-marker.ponte,
+body.night-cabin-mode .custom-marker.bridge,
+body.night-cabin-mode .custom-marker.incidente,
+body.night-cabin-mode .custom-marker.accident,
+body.night-cabin-mode .custom-marker.semaforo {
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* --- Adattamento Notturno dei Simboli SVG (Mappa, Popup, Modali) --- */
+
+/* 1. SVG Strada Chiusa: disco scuro + mano bianco ghiaccio + divieto rosso vivo */
+body.night-cabin-mode svg.sign-hand-barred circle {
+    fill: #1c0b12 !important;
+    stroke: #fb7185 !important;
+}
+
+body.night-cabin-mode svg.sign-hand-barred g {
+    fill: #f8fafc !important;
+}
+
+body.night-cabin-mode svg.sign-hand-barred line {
+    stroke: #f43f5e !important;
+}
+
+/* 2. SVG Mercato Settimanale: sigla MF smeraldo brillante + contorno scuro + carrello corallo */
+body.night-cabin-mode svg.sign-market-cart > path[fill="#059669"] {
+    fill: #34d399 !important;
+}
+
+body.night-cabin-mode svg.sign-market-cart > g[stroke="#ffffff"] {
+    stroke: #081c17 !important;
+}
+
+body.night-cabin-mode svg.sign-market-cart > path[stroke="#dc2626"],
+body.night-cabin-mode svg.sign-market-cart > circle[fill="#dc2626"] {
+    stroke: #fb7185 !important;
+}
+
+body.night-cabin-mode svg.sign-market-cart > circle[fill="#dc2626"] {
+    fill: #fb7185 !important;
+}
+
+body.night-cabin-mode svg.sign-market-cart > path[fill="#dc2626"] {
+    fill: #fb7185 !important;
+    fill-opacity: 0.3 !important;
+}
+
+/* 3. SVG Elisoccorso / Eliporto: grande E azzurro cielo + contorno scuro + elicottero rosso vivo */
+body.night-cabin-mode svg.sign-eliporto > path[fill="#0284c7"] {
+    fill: #38bdf8 !important;
+}
+
+body.night-cabin-mode svg.sign-eliporto > g[stroke="#ffffff"] {
+    stroke: #081a2c !important;
+}
+
+body.night-cabin-mode svg.sign-eliporto > path[fill="#dc2626"] {
+    fill: #f43f5e !important;
+}
+
+body.night-cabin-mode svg.sign-eliporto > line[stroke="#b91c1c"],
+body.night-cabin-mode svg.sign-eliporto > path[stroke="#dc2626"] {
+    stroke: #fb7185 !important;
+}
+
+body.night-cabin-mode svg.sign-eliporto > path[fill="#ffffff"] {
+    fill: #e0f2fe !important;
+}
+
+/* 4. Punti identificati dall'utente in Notte Cabina */
+body.night-cabin-mode .identified-point-badge {
+    border: 1.5px solid rgba(248, 250, 252, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.72);
+    filter: brightness(0.92);
+}
+
+body.night-cabin-mode .identified-point-dot {
+    box-shadow: 0 0 0 3px rgba(11, 17, 32, 0.9), 0 0 12px var(--pin-bg, #22d3ee);
+}
 /* Regola Master Assoluta: .hidden ha sempre la massima priorita */
 .hidden,
 [hidden],
