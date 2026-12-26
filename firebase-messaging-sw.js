@@ -24,8 +24,8 @@ try {
         
         const notificationOptions = {
             body: notificationText,
-            icon: 'icon-512.jpg',
-            badge: 'icon-512.jpg',
+            icon: 'icon-512.png',
+            badge: 'icon-512.png',
             tag: 'urgent-news-118',
             renotify: true,
             requireInteraction: true,
@@ -55,8 +55,8 @@ self.addEventListener('push', (event) => {
         const notificationTitle = payload.notification?.title || payload.title || '🚨 COMUNICAZIONE URGENTE 118';
         const notificationOptions = {
             body: payload.notification?.body || payload.body || 'Nuova allerta di viabilità a Ferrara',
-            icon: 'icon-512.jpg',
-            badge: 'icon-512.jpg',
+            icon: 'icon-512.png',
+            badge: 'icon-512.png',
             tag: 'urgent-news-118',
             renotify: true,
             requireInteraction: true,
@@ -72,8 +72,8 @@ self.addEventListener('push', (event) => {
         const text = event.data.text();
         event.waitUntil(self.registration.showNotification('🚨 COMUNICAZIONE URGENTE 118', {
             body: text || 'Nuova allerta di viabilità a Ferrara',
-            icon: 'icon-512.jpg',
-            badge: 'icon-512.jpg',
+            icon: 'icon-512.png',
+            badge: 'icon-512.png',
             vibrate: [300, 100, 300, 100, 300]
         }));
     }

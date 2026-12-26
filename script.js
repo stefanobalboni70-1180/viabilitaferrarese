@@ -1,5 +1,5 @@
 // Viabilità Ferrara 118 - Client App Logic
-const APP_VERSION = '3.9.37';
+const APP_VERSION = '4.0';
 
 // Icona SVG per "Divieto di transito con mano sbarrata" (Strada chiusa)
 const ICON_STRADA_CHIUSA = '<svg class="sign-hand-barred" viewBox="0 0 32 32" width="22" height="22" style="vertical-align:middle; display:inline-block;" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="13.5" fill="#ffffff" stroke="#ef4444" stroke-width="2.8"/><g fill="#1e293b"><path d="M10 16c-.6 0-1-.4-1-1 0-.4.2-.8.5-1l1.5-1.2c.4-.3.9-.2 1.2.2.3.4.2.9-.2 1.2l-1 0.8v1z"/><rect x="12" y="10" width="1.8" height="6.5" rx="0.9"/><rect x="14.2" y="8.5" width="1.8" height="8" rx="0.9"/><rect x="16.4" y="9.2" width="1.8" height="7.3" rx="0.9"/><rect x="18.6" y="11" width="1.8" height="5.5" rx="0.9"/><path d="M11 15h9.5c.5 0 1 .4 1 1v1.5c0 2.8-2 5-5.2 5s-5.3-2.2-5.3-5V16c0-.6.5-1 1-1z"/></g><line x1="6.5" y1="6.5" x2="25.5" y2="25.5" stroke="#ef4444" stroke-width="2.8" stroke-linecap="round"/></svg>';
@@ -2433,11 +2433,20 @@ function initMap() {
         position: 'bottomright'
     }).addTo(map);
 
-    // Layer mappa standard OpenStreetMap
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // Layer mappa Giorno (OpenStreetMap) e Notte Cabina (CARTO Dark Matter anti-abbagliamento)
+    window.dayTileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 19
-    }).addTo(map);
+    });
+    window.nightCabinTileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        subdomains: 'abcd',
+        maxZoom: 19
+    });
+
+    const isSavedNight = document.body.classList.contains('night-cabin-mode');
+    window.activeMapTileLayer = isSavedNight ? window.nightCabinTileLayer : window.dayTileLayer;
+    window.activeMapTileLayer.addTo(map);
 
     // Evento doppio click sulla mappa (solo admin)
     map.on('dblclick', function (e) {
@@ -10400,18 +10409,97 @@ function initDriveModeModule() {
     }, 20000);
 }
 
-// Gestione Schermata di Apertura / Benvenuto Mobile (~1,5s)
+// =========================================================
+// MODALITA' NOTTE CABINA (Giorno / Notte Anti-Abbagliamento)
+// =========================================================
+const THEME_STORAGE_KEY = 'viabilita118_theme_mode';
+
+function applyCabinThemeMode(mode, options = {}) {
+    const isNight = mode === 'night';
+    document.body.classList.toggle('night-cabin-mode', isNight);
+
+    try {
+        localStorage.setItem(THEME_STORAGE_KEY, isNight ? 'night' : 'day');
+    } catch (e) {}
+
+    // Aggiorna theme-color barra di stato mobile/PWA
+    const metaTheme = document.getElementById('meta-theme-color') || document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+        metaTheme.setAttribute('content', isNight ? '#0b1120' : '#0891b2');
+    }
+
+    // Switch reale dei tile Leaflet (OSM Giorno <-> CARTO Dark Matter Notte Cabina)
+    if (typeof map !== 'undefined' && map && window.dayTileLayer && window.nightCabinTileLayer) {
+        const targetLayer = isNight ? window.nightCabinTileLayer : window.dayTileLayer;
+        if (window.activeMapTileLayer !== targetLayer) {
+            if (window.activeMapTileLayer && map.hasLayer(window.activeMapTileLayer)) {
+                map.removeLayer(window.activeMapTileLayer);
+            }
+            targetLayer.addTo(map);
+            window.activeMapTileLayer = targetLayer;
+        }
+    }
+
+    // Aggiorna pulsante header
+    const headerBtn = document.getElementById('night-cabin-toggle-btn');
+    const headerIcon = document.getElementById('night-cabin-icon');
+    const headerLabel = document.getElementById('night-cabin-label');
+    if (headerBtn) {
+        headerBtn.classList.toggle('is-night', isNight);
+        headerBtn.setAttribute('aria-pressed', isNight ? 'true' : 'false');
+        headerBtn.title = isNight
+            ? 'Modalità Notte Cabina attiva — clicca per tornare a Giorno'
+            : 'Attiva Modalità Notte Cabina (mappa e interfaccia anti-abbagliamento)';
+    }
+    if (headerIcon) headerIcon.textContent = isNight ? '☀️' : '🌙';
+    if (headerLabel) headerLabel.textContent = isNight ? 'Giorno' : 'Notte';
+
+    // Aggiorna pulsante rapido nella barra Modalità Guida
+    const driveNightBtn = document.getElementById('drive-night-toggle-btn');
+    if (driveNightBtn) {
+        driveNightBtn.classList.toggle('active', isNight);
+        driveNightBtn.textContent = isNight ? '☀️ Giorno' : '🌙 Cabina';
+    }
+
+    if (options.announce && typeof showToast === 'function') {
+        showToast(
+            isNight
+                ? '🌙 Modalità Notte Cabina attiva (anti-abbagliamento)'
+                : '☀️ Modalità Giorno attiva',
+            'success'
+        );
+    }
+}
+
+function initNightCabinModeModule() {
+    let savedMode = 'day';
+    try {
+        if (localStorage.getItem(THEME_STORAGE_KEY) === 'night') {
+            savedMode = 'night';
+        }
+    } catch (e) {}
+
+    applyCabinThemeMode(savedMode, { announce: false });
+
+    const toggleHandler = () => {
+        const nextMode = document.body.classList.contains('night-cabin-mode') ? 'day' : 'night';
+        applyCabinThemeMode(nextMode, { announce: true });
+    };
+
+    const headerBtn = document.getElementById('night-cabin-toggle-btn');
+    if (headerBtn) headerBtn.addEventListener('click', toggleHandler);
+
+    const driveNightBtn = document.getElementById('drive-night-toggle-btn');
+    if (driveNightBtn) driveNightBtn.addEventListener('click', toggleHandler);
+}
+
+// Gestione Schermata di Apertura — Centrale Operativa Pulse v4.0 (Mobile & Desktop)
 function initMobileWelcomeSplash() {
     const splash = document.getElementById('mobile-welcome-splash');
     if (!splash) return;
 
     const verEl = document.getElementById('splash-version-label');
     if (verEl) verEl.textContent = 'v. ' + APP_VERSION;
-
-    if (window.innerWidth > 950) {
-        splash.classList.add('hidden');
-        return;
-    }
 
     let dismissed = false;
     const dismissSplash = () => {
@@ -10420,17 +10508,18 @@ function initMobileWelcomeSplash() {
         splash.classList.add('splash-fade-out');
         setTimeout(() => {
             splash.classList.add('hidden');
-        }, 380);
+        }, 420);
     };
 
     splash.addEventListener('click', dismissSplash, { once: true });
-    setTimeout(dismissSplash, 1500);
+    setTimeout(dismissSplash, 2050);
 }
 
 // Avvia tutto quando il DOM è pronto
 document.addEventListener('DOMContentLoaded', () => {
     initMobileWelcomeSplash();
     initMap();
+    initNightCabinModeModule();
     initDriveModeModule();
     initUrgentNewsModule();
     initPushModule();
